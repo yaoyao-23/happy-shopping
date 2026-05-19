@@ -546,12 +546,12 @@
 const CONFIG = {
 
   // ========== 标题 ==========
-  titleMaxHeight: 800,           // 标题图片最大高度(px)
-  titlePadding: '0px 20px 8px',  // 标题区域的内边距
+  titleMaxHeight: 900,           // 标题图片最大高度(px)
+  titlePadding: '0px 120px 28px',  // 标题区域的内边距
 
   // ========== 商品架整体 ==========
-  shelfFlex: '1 1 520px',        // 商品架弹性宽度 (flex 简写)
-  shelfMaxWidth: 470,            // 商品架最大宽度(px)
+  shelfFlex: '1 1 540px',        // 商品架弹性宽度 (flex 简写)
+  shelfMaxWidth: 570,            // 商品架最大宽度(px)
   shelfMinWidth: 420,            // 商品架最小宽度(px)
   shelfMarginLeft: 0,              // 商品架水平偏移(px)：负值=左移，正值=右移（已居中，一般不改）
   shelfBgWidth: '100%',          // 商品架背景图宽度（% 或 px）
@@ -567,15 +567,15 @@ const CONFIG = {
   // ========== 每个商品的独立位置（相对于 shelf-products 容器左上角，px）==========
   // 顺序对应下方 products 数组：[2元, 4元, 5.5元, 6元, 6.2元, 9元, 12元, 14元, 23元]
   productPositions: [
-    { top: -5,  left: 10  },     // 商品0: 2元
-    { top: -5,  left: 123 },     // 商品1: 4元
-    { top: -5,  left: 235 },     // 商品2: 5.5元
-    { top: 145, left: 10  },     // 商品3: 6元
-    { top: 145, left: 123 },     // 商品4: 6.2元
-    { top: 145, left: 235 },     // 商品5: 9元
-    { top: 290, left: 10  },     // 商品6: 12元
-    { top: 290, left: 123 },     // 商品7: 14元
-    { top: 290, left: 235 },     // 商品8: 23元
+    { top: -5,  left: 25  },     // 商品0: 2元
+    { top: -5,  left: 158 },     // 商品1: 4元
+    { top: -5,  left: 292 },     // 商品2: 5.5元
+    { top: 165, left: 25  },     // 商品3: 6元
+    { top: 165, left: 158 },     // 商品4: 6.2元
+    { top: 165, left: 292 },     // 商品5: 9元
+    { top: 340, left: 25  },     // 商品6: 12元
+    { top: 340, left: 158 },     // 商品7: 14元
+    { top: 340, left: 292 },     // 商品8: 23元
   ],
 
   // ========== 商品卡片大小 ==========
@@ -586,7 +586,7 @@ const CONFIG = {
 
   // ========== 结算窗（扁长↔正方形靠宽高比例）==========
   checkoutContainerWidth: 400,   // 结算窗宽度(px)：宽>高=扁长 / 宽=高=正方形
-  checkoutContainerHeight: 420,  // 结算窗高度(px)：高>宽=竖长 / 宽=高=正方形
+  checkoutContainerHeight: 550,  // 结算窗高度(px)：高>宽=竖长 / 宽=高=正方形
   checkoutWidth: '0 0 200px',    // 结算区整体 flex 宽度（通常不改）
   
   // ========== 结算窗内部间距 ==========
@@ -612,10 +612,10 @@ const CONFIG = {
   summaryPriceFontSize: 18,      // 金额数字字号(px)
 
   // ========== 店员 ==========
-  clerkWidth: 220,               // 店员图片宽度(px)
+  clerkWidth: 270,               // 店员图片宽度(px)
   clerkMarginTop: 10,            // 店员距顶部偏移(px)
   clerkMarginLeft: 10,          // 店员水平偏移(px)：负值=左移，正值=右移
-  clerkColGap: 12,               // 店员与按钮之间的垂直间距(px)
+  clerkColGap: 50,               // 店员与按钮之间的垂直间距(px)
 
   // ========== 按钮 ==========
   btnRowGap: 10,                 // 两个按钮之间的水平间距(px)
@@ -625,13 +625,13 @@ const CONFIG = {
 
   // ========== 零钱包整体 ==========
   purseSectionPadding: '-50px 10px -120px', // 零钱包区域外边距
-  purseSectionMarginTop: -230,      // 零钱包垂直偏移(px)：负值=上移，正值=下移
-  purseSectionMarginLeft: 470,       // 零钱包水平偏移(px)：负值=左移，正值=右移（已居中，一般不改）
-  purseMaxWidth: 620,            // 零钱包最大宽度(px)
+  purseSectionMarginTop: -235,      // 零钱包垂直偏移(px)：负值=上移，正值=下移
+  purseSectionMarginLeft: 550,       // 零钱包水平偏移(px)：负值=左移，正值=右移（已居中，一般不改）
+  purseMaxWidth: 650,            // 零钱包最大宽度(px)
   purseWidth: '100%',             // 零钱包宽度(% 或 px)
 
   // ========== 钱币区域（在零钱包背景图上的定位，百分比）==========
-  purseMoneyTop: '30%',          // 距钱包背景顶部
+  purseMoneyTop: '31%',          // 距钱包背景顶部
   purseMoneyLeft: '8%',          // 距钱包背景左边
   purseMoneyRight: '8%',         // 距钱包背景右边
   purseMoneyBottom: '18%',       // 距钱包背景底部
