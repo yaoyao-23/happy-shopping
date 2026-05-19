@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>欢乐购物街 - 课堂互动游戏</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    background: linear-gradient(180deg, #fff8e7 0%, #ffe4b5 50%, #ffd59b 100%);
+    min-height: 100vh;
+    user-select: none;
+    overflow-x: hidden;
+  }
+
+  /* ===== 顶部标题 ===== */
+  .title-area {
+    text-align: center;
+    padding: 0px 20px 8px;   /* 由 CONFIG.titlePadding 覆盖 */
+  }
+  .title-area img {
+    max-height: 800px;        /* 由 CONFIG.titleMaxHeight 覆盖 */
+    max-width: 90vw;
+    object-fit: contain;
+  }
+
+  /* ===== 主体区域：商品架 + 结算区 ===== */
+  .main-area {
+    display: flex;
+    gap: 24px;
+    padding: 0 24px;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* ===== 商品架 ===== */
+  .shelf-section {
+    flex: 1 1 520px;         /* 由 CONFIG.shelfFlex 覆盖 */
+    max-width: 470px;        /* 由 CONFIG.shelfMaxWidth 覆盖 */
+    min-width: 400px;        /* 由 CONFIG.shelfMinWidth 覆盖 */
+  }
+  .shelf-container {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  }
+  .shelf-bg {
+    width: 100%;               /* 由 CONFIG.shelfBgWidth 覆盖（背景图宽度） */
+    display: block;
+    border-radius: 16px;
+    object-fit: fill;          /* 由 CONFIG.shelfBgObjectFit 覆盖（背景图缩放方式） */
+  }
+  /*
+   * 商品在商品架背景图上的定位区域：
+   *   top / left / right / bottom 用百分比控制商品摆放区域相对于背景图的偏移。
+   *   如果商品没有对齐到架子层板上，调整这四个值。
+   *   top 越大 → 商品区域越靠下
+   *   bottom 越大 → 商品区域越靠上（bottom 是从下边开始算的间距）
+   */
+  .shelf-products {
+    position: absolute;
+    top: 26%;              /* 由 CONFIG.shelfProductsTop 覆盖 */
+    left: 12%;             /* 由 CONFIG.shelfProductsLeft 覆盖 */
+    right: 6%;             /* 由 CONFIG.shelfProductsRight 覆盖 */
+    bottom: 0%;          /* 由 CONFIG.shelfProductsBottom 覆盖 */
+    /* 商品使用绝对定位，不再用 flex 自动排列 */
+    padding: 8px;
+    overflow: visible;     /* 允许商品超出边界（由父级 overflow:hidden 裁剪） */
+  }
+  /*
+   * 单个商品卡片的大小和位置：
+   *   width/height/top/left 由 CONFIG.productPositions 逐商品设定（JS 内联样式）。
+   *   CSS 只保留外观样式。
+   */
+  .product-item {
+    /* width/height/top/left 由 JS 内联样式设定 */
+    cursor: grab;
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex;
+    flex-direction: column;    /* 图片在上，价格标签在下 */
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.75);
+    border-radius: 12px;
+    padding: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+  .product-item:hover { transform: scale(1.08); box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
+  .product-item:active { cursor: grabbing; }
+  .product-item.dragging { opacity: 0.5; transform: scale(0.95); }
+  .product-item img {
+    max-width: 100%;
+    max-height: 75%;           /* 给下方价格标签留空间 */
+    object-fit: contain;
+    pointer-events: none;
+  }
+  /* 商品下方的价格标签 */
+  .price-label {
+    font-size: 12px;           /* 由 CONFIG.productLabelFontSize 覆盖 */
+    font-weight: bold;
+    color: #e65100;            /* 由 CONFIG.productLabelColor 覆盖 */
+    margin-top: 2px;
+    line-height: 1;
+  }
+
+  /* ===== 结算区 ===== */
+  .checkout-section {
+    flex: 0 0 600px;       /* 由 CONFIG.checkoutWidth 覆盖 */
+    display: flex;
+    flex-direction: column;
+    gap: 12px;             /* 由 CONFIG.btnRowGap 覆盖 */
+  }
+  .checkout-wrapper {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .checkout-container {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    width: 400px;              /* 由 CONFIG.checkoutContainerWidth 覆盖（结算窗宽） */
+    height: 420px;             /* 由 CONFIG.checkoutContainerHeight 覆盖（结算窗高） */
+    flex-shrink: 0;            /* 不被压缩，保持设定尺寸 */
+  }
+  .checkout-bg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    border-radius: 16px;
+    position: absolute;
+    top: 0; left: 0;
+  }
+  .checkout-dropzone {
+    position: relative;
+    z-index: 1;
+    padding: 16px;          /* 由 CONFIG.dropzonePadding 覆盖 */
+    height: 100%;           /* 撑满结算窗容器高度 */
+    display: flex;
+    flex-direction: column;
+    gap: 10px;              /* 由 CONFIG.dropzoneGap 覆盖 */
+  }
+  .checkout-dropzone.drag-over {
+    background: rgba(255,215,0,0.25);
+    outline: 3px dashed #ff9800;
+    outline-offset: -4px;
+    border-radius: 16px;
+  }
+
+  /* 结算窗内分区标签 */
+  .drop-section-label {
+    font-size: 15px;           /* 由 CONFIG.sectionLabelFontSize 覆盖 */
+    font-weight: bold;
+    color: #8d6e63;
+    padding: 2px 8px;
+    background: rgba(255,255,255,0.8);
+    border-radius: 8px;
+    display: inline-block;
+    align-self: flex-start;
+  }
+
+  /* 已选商品/钱币列表 */
+  .dropped-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;                  /* 由 CONFIG.droppedItemsGap 覆盖 */
+    min-height: 45px;          /* 由 CONFIG.droppedItemsMinHeight 覆盖 */
+    padding: 6px;              /* 由 CONFIG.droppedItemsPadding 覆盖 */
+    background: rgba(255,255,255,0.55);
+    border-radius: 10px;
+    align-content: flex-start;
+  }
+  .dropped-items:empty::after {
+    content: '拖拽商品或钱币到此处';
+    color: #bbb;
+    font-size: 13px;
+    width: 100%;
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  .dropped-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 2px solid #ff9800;
+    border-radius: 20px;
+    padding: 3px 8px 3px 6px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #e65100;
+    animation: popIn 0.25s ease-out;
+  }
+  .dropped-tag.money-tag {
+    border-color: #4caf50;
+    color: #2e7d32;
+  }
+  .dropped-tag .tag-img {
+    width: 32px;               /* 由 CONFIG.tagImgSize 动态覆盖 */
+    height: 32px;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .dropped-tag .remove-btn {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: #ff5252;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+  .dropped-tag .remove-btn:hover { background: #d32f2f; }
+
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  /* 合计信息（在结算窗内部底部） */
+  .summary-box {
+    background: rgba(255,255,255,0.85);
+    border-radius: 10px;
+    padding: 10px 14px;        /* 由 CONFIG.summaryPadding 覆盖 */
+    font-size: 15px;           /* 由 CONFIG.summaryFontSize 覆盖 */
+    line-height: 1.8;          /* 由 CONFIG.summaryLineHeight 覆盖 */
+    margin-top: auto;          /* 自动推到底部 */
+    width: 100%;               /* 撑满结算窗宽度 */
+  }
+  .summary-box .total-price { color: #e65100; font-weight: bold; font-size: 18px; /* 由 CONFIG.summaryPriceFontSize 覆盖 */ }
+  .summary-box .total-paid { color: #2e7d32; font-weight: bold; font-size: 18px; /* 同上 */ }
+  .summary-box .match-status { font-weight: bold; }
+
+  /* 店员 + 按钮列 */
+  .clerk-col {
+    display: flex;
+    flex-direction: column;    /* 店员在上，按钮在下 */
+    align-items: center;
+    gap: 12px;                 /* 由 CONFIG.clerkColGap 覆盖（店员与按钮间距） */
+  }
+
+  /* 店员 */
+  .clerk-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 70px;
+    /* margin-top / margin-left 由 CONFIG.clerkMarginTop/Left 控制 */
+  }
+  .clerk-area img {
+    width: 200px;           /* 由 CONFIG.clerkWidth 覆盖 */
+    height: auto;
+    object-fit: contain;
+    transition: transform 0.3s;
+  }
+  .clerk-area img.celebrate {
+    animation: clerkBounce 0.5s ease-in-out 3;
+  }
+  @keyframes clerkBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+  .clerk-bubble {
+    background: #fff;
+    border: 2px solid #ff9800;
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #e65100;
+    font-weight: bold;
+    white-space: nowrap;
+    opacity: 0;
+    transform: scale(0);
+    transition: all 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    position: relative;
+  }
+  .clerk-bubble.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .clerk-bubble::after {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 6px solid transparent;
+    border-right-color: #ff9800;
+  }
+
+  /* 按钮 */
+  .btn-row {
+    display: flex;
+    gap: 12px;                 /* 由 CONFIG.btnRowGap 覆盖 */
+    justify-content: center;
+  }
+  .btn {
+    padding: 10px 28px;        /* 由 CONFIG.btnPadding 覆盖 */
+    border: none;
+    border-radius: 25px;
+    font-size: 17px;           /* 由 CONFIG.btnFontSize 覆盖 */
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+  .btn-settle {
+    background: linear-gradient(135deg, #ff9800, #f57c00);
+    color: #fff;
+    box-shadow: 0 3px 12px rgba(255,152,0,0.4);
+  }
+  .btn-settle:hover { transform: translateY(-2px); box-shadow: 0 5px 18px rgba(255,152,0,0.5); }
+  .btn-settle:active { transform: translateY(0); }
+  .btn-clear {
+    background: #fff;
+    color: #666;
+    border: 2px solid #ddd;
+  }
+  .btn-clear:hover { border-color: #999; color: #333; }
+
+  /* ===== 零钱包 ===== */
+  .purse-section {
+    padding: 8px 24px 20px;  /* 由 CONFIG.purseSectionPadding 覆盖 */
+    text-align: center;
+  }
+  .purse-container {
+    position: relative;
+    display: inline-block;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    max-width: 1100px;       /* 由 CONFIG.purseMaxWidth 覆盖 */
+    width: 50%;              /* 由 CONFIG.purseWidth 覆盖 */
+  }
+  .purse-bg {
+    width: 100%;               /* 由 CONFIG.purseBgWidth 覆盖（背景图宽度） */
+    display: block;
+    border-radius: 16px;
+    object-fit: fill;          /* 由 CONFIG.purseBgObjectFit 覆盖（背景图缩放方式） */
+  }
+  .purse-money {
+    position: absolute;
+    top: 30%;                /* 由 CONFIG.purseMoneyTop 覆盖（钱币区域在背景上的顶部偏移） */
+    left: 8%;                /* 由 CONFIG.purseMoneyLeft 覆盖（钱币区域在背景上的左边距） */
+    right: 8%;               /* 由 CONFIG.purseMoneyRight 覆盖（钱币区域在背景上的右边距） */
+    bottom: 18%;             /* 由 CONFIG.purseMoneyBottom 覆盖（钱币区域在背景上的底部偏移） */
+    padding: 6px;            /* 由 CONFIG.purseMoneyPadding 覆盖（钱币区域内边距） */
+    /* 钱币使用绝对定位，不再用 flex 自动排列 */
+    overflow: visible;       /* 由父级 overflow:hidden 裁剪 */
+  }
+  .money-item {
+    /* width/height/top/left 由 CONFIG.moneyPositions 逐钱币设定（JS 内联样式） */
+    cursor: grab;
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.7);
+    border-radius: 12px;
+    padding: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .money-item:hover { transform: scale(1.1); box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
+  .money-item:active { cursor: grabbing; }
+  .money-item.dragging { opacity: 0.5; transform: scale(0.9); }
+  .money-item img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* ===== 成功提示遮罩 ===== */
+  .success-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .success-overlay.show { opacity: 1; pointer-events: auto; }
+  .success-card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 40px 50px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    animation: cardPop 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+  }
+  @keyframes cardPop {
+    from { transform: scale(0.3); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .success-card .check-icon {
+    font-size: 60px;
+    display: block;
+    margin-bottom: 10px;
+  }
+  .success-card .msg {
+    font-size: 28px;
+    font-weight: bold;
+    color: #ff9800;
+    margin-bottom: 20px;
+  }
+  .success-card button {
+    padding: 10px 30px;
+    font-size: 16px;
+    border: none;
+    border-radius: 25px;
+    background: #ff9800;
+    color: #fff;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  /* ===== 响应式（小屏幕适配，由 CONFIG.mobileBreakpoint 控制动态注入） ===== */
+</style>
+</head>
+<body>
+
+<!--
+  ╔══════════════════════════════════════════════════════╗
+  ║        欢乐购物街 — 课堂互动游戏                        ║
+  ║                                                      ║
+  ║  【所有位置/大小 → 搜索 CONFIG 改 JS 顶部配置对象】      ║
+  ║                                                      ║
+  ║  素材清单：                                           ║
+  ║   页面/标题.png   页面/商品架.png  页面/结算窗.png      ║
+  ║   页面/零钱包.png  页面/店员.png                       ║
+  ║   商品/*.png (9个)   钱/*.png (9种面值)               ║
+  ║                                                      ║
+  ║  CONFIG 关键参数对照：                                 ║
+  ║   标题大小      → titleMaxHeight                      ║
+  ║   商品架宽高    → shelfFlex / shelfMaxWidth            ║
+  ║   商品区域位置  → shelfProductsTop/Left/Right/Bottom   ║
+  ║   每个商品坐标  → productPositions[{top, left}]        ║
+  ║   商品卡片大小  → productWidth / productHeight         ║
+  ║   结算窗宽高    → checkoutWidth / checkoutMinHeight    ║
+  ║   结算窗内部    → dropzone* / droppedItems* / tag*     ║
+  ║   店员大小+位置 → clerkWidth / clerkMargin*            ║
+  ║   零钱包大小    → purseMaxWidth / purseWidth           ║
+  ║   钱币区域位置  → purseMoney*                          ║
+  ║   钱币卡片大小  → moneyWidth / moneyHeight             ║
+  ║   语音参数      → speechRate / speechPitch             ║
+  ║   响应式断点    → mobileBreakpoint / mobile*           ║
+  ║   新增商品      → products 数组 + productPositions     ║
+  ║   新增钱币      → moneyItems 数组                      ║
+  ╚══════════════════════════════════════════════════════╝
+-->
+
+<!-- 标题 -->
+<div class="title-area">
+  <img src="页面/标题.png" alt="欢乐购物街" id="titleImg">
+</div>
+
+<!-- 主体：商品架 + 结算区 -->
+<div class="main-area">
+  <!-- 商品架 -->
+  <div class="shelf-section">
+    <div class="shelf-container" id="shelfContainer">
+      <img class="shelf-bg" src="页面/商品架.png" alt="商品架">
+      <div class="shelf-products" id="shelfProducts"></div>
+    </div>
+  </div>
+
+  <!-- 结算区 -->
+  <div class="checkout-section">
+    <div class="checkout-wrapper">
+      <div class="checkout-container">
+        <img class="checkout-bg" src="页面/结算窗.png" alt="结算窗">
+        <div class="checkout-dropzone" id="checkoutDropzone">
+          <!-- 商品区 -->
+          <span class="drop-section-label">🛒 已选商品</span>
+          <div class="dropped-items" id="droppedProducts"></div>
+          <!-- 钱币区 -->
+          <span class="drop-section-label">💰 已付钱币</span>
+          <div class="dropped-items" id="droppedMoney"></div>
+          <!-- 合计（在结算窗内部底部） -->
+          <div class="summary-box" id="summaryBox">
+            <div>🛒 商品总价：<span class="total-price" id="totalPrice">0元</span></div>
+            <div>💰 已付金额：<span class="total-paid" id="totalPaid">0元</span></div>
+            <div class="match-status" id="matchStatus"></div>
+          </div>
+        </div>
+      </div>
+      <!-- 店员 + 按钮列 -->
+      <div class="clerk-col">
+        <div class="clerk-area">
+          <img src="页面/店员.png" alt="店员" id="clerkImg">
+          <div class="clerk-bubble" id="clerkBubble">结算好啦！<br>欢迎下次光临！</div>
+        </div>
+        <!-- 按钮 -->
+        <div class="btn-row">
+          <button class="btn btn-settle" id="btnSettle" title="结算">💰 结 算</button>
+          <button class="btn btn-clear" id="btnClear" title="清空">🔄 清 空</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 零钱包 -->
+<div class="purse-section">
+  <div class="purse-container" id="purseContainer">
+    <img class="purse-bg" src="页面/零钱包.png" alt="零钱包">
+    <div class="purse-money" id="purseMoney"></div>
+  </div>
+</div>
+
+<!-- 音频素材（结算成功时播放） -->
+<audio id="successAudio" preload="auto" style="display:none;"></audio>
+
+<!-- 成功弹窗 -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-card">
+    <span class="check-icon">🎉</span>
+    <div class="msg">结算好啦！<br>欢迎下次光临！</div>
+    <button onclick="closeSuccess()">继续购物</button>
+  </div>
+</div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════════╗
+// ║          集中配置 CONFIG —— 改这一个地方就够了                ║
+// ║  所有位置单位 px（像素），百分比用字符串如 '26%'              ║
+// ╚══════════════════════════════════════════════════════════════╝
+const CONFIG = {
+
+  // ========== 标题 ==========
+  titleMaxHeight: 800,           // 标题图片最大高度(px)
+  titlePadding: '0px 20px 8px',  // 标题区域的内边距
+
+  // ========== 商品架整体 ==========
+  shelfFlex: '1 1 520px',        // 商品架弹性宽度 (flex 简写)
+  shelfMaxWidth: 470,            // 商品架最大宽度(px)
+  shelfMinWidth: 420,            // 商品架最小宽度(px)
+  shelfMarginLeft: 0,              // 商品架水平偏移(px)：负值=左移，正值=右移（已居中，一般不改）
+  shelfBgWidth: '100%',          // 商品架背景图宽度（% 或 px）
+  shelfBgObjectFit: 'fill',      // 背景图缩放：fill=拉伸铺满 / contain=完整显示 / cover=裁剪铺满
+
+  // ========== 商品区域（在商品架背景图上的定位，百分比）==========
+  shelfProductsTop: '26%',       // 距背景图顶部
+  shelfProductsLeft: '12%',      // 距背景图左边
+  shelfProductsRight: '6%',      // 距背景图右边
+  shelfProductsBottom: '-30%',   // 距背景图底部（负值=向下延伸）
+  shelfProductsPadding: 8,       // 商品区域内边距(px)
+
+  // ========== 每个商品的独立位置（相对于 shelf-products 容器左上角，px）==========
+  // 顺序对应下方 products 数组：[2元, 4元, 5.5元, 6元, 6.2元, 9元, 12元, 14元, 23元]
+  productPositions: [
+    { top: -5,  left: 10  },     // 商品0: 2元
+    { top: -5,  left: 123 },     // 商品1: 4元
+    { top: -5,  left: 235 },     // 商品2: 5.5元
+    { top: 145, left: 10  },     // 商品3: 6元
+    { top: 145, left: 123 },     // 商品4: 6.2元
+    { top: 145, left: 235 },     // 商品5: 9元
+    { top: 290, left: 10  },     // 商品6: 12元
+    { top: 290, left: 123 },     // 商品7: 14元
+    { top: 290, left: 235 },     // 商品8: 23元
+  ],
+
+  // ========== 商品卡片大小 ==========
+  productWidth: 100,             // 商品卡片宽度(px)
+  productHeight: 120,            // 商品卡片高度(px)：加了价格标签后需比之前高，否则标签被裁剪
+  productLabelFontSize: 12,      // 商品价格标签字号(px)
+  productLabelColor: '#e65100',  // 商品价格标签颜色
+
+  // ========== 结算窗（扁长↔正方形靠宽高比例）==========
+  checkoutContainerWidth: 400,   // 结算窗宽度(px)：宽>高=扁长 / 宽=高=正方形
+  checkoutContainerHeight: 420,  // 结算窗高度(px)：高>宽=竖长 / 宽=高=正方形
+  checkoutWidth: '0 0 200px',    // 结算区整体 flex 宽度（通常不改）
+  
+  // ========== 结算窗内部间距 ==========
+  dropzonePadding: 56,           // 结算窗内边距(px)
+  dropzoneGap: 10,               // 内部各区块间距(px)
+
+  // ========== 结算窗分区标签 ==========
+  sectionLabelFontSize: 15,      // "已选商品"/"已付钱币"字号(px)
+
+  // ========== 结算窗已选商品/钱币区 ==========
+  droppedItemsMinHeight: 5,     // 已选区域最小高度(px)
+  droppedItemsGap: 8,            // 已选标签间距(px)
+  droppedItemsPadding: 6,        // 已选区域内边距(px)
+
+  // ========== 结算窗已选标签 ==========
+  tagFontSize: 15,               // 标签字号(px)
+  tagImgSize: 32,                // 标签内缩略图大小(px)
+
+  // ========== 合计框（在结算窗内部底部）==========
+  summaryPadding: '0px 21px',   // 内边距
+  summaryFontSize: 15,           // 字号(px)
+  summaryLineHeight: 1.3,        // 行高
+  summaryPriceFontSize: 18,      // 金额数字字号(px)
+
+  // ========== 店员 ==========
+  clerkWidth: 220,               // 店员图片宽度(px)
+  clerkMarginTop: 10,            // 店员距顶部偏移(px)
+  clerkMarginLeft: 10,          // 店员水平偏移(px)：负值=左移，正值=右移
+  clerkColGap: 12,               // 店员与按钮之间的垂直间距(px)
+
+  // ========== 按钮 ==========
+  btnRowGap: 10,                 // 两个按钮之间的水平间距(px)
+  btnFontSize: 17,               // 按钮字号(px)
+  btnPadding: '10px 13px',       // 按钮内边距
+  btnRowMarginTop: -55,            // 按钮行距上方店员图片的间距(px)，调大按钮下移  
+
+  // ========== 零钱包整体 ==========
+  purseSectionPadding: '-50px 10px -120px', // 零钱包区域外边距
+  purseSectionMarginTop: -230,      // 零钱包垂直偏移(px)：负值=上移，正值=下移
+  purseSectionMarginLeft: 470,       // 零钱包水平偏移(px)：负值=左移，正值=右移（已居中，一般不改）
+  purseMaxWidth: 620,            // 零钱包最大宽度(px)
+  purseWidth: '100%',             // 零钱包宽度(% 或 px)
+
+  // ========== 钱币区域（在零钱包背景图上的定位，百分比）==========
+  purseMoneyTop: '30%',          // 距钱包背景顶部
+  purseMoneyLeft: '8%',          // 距钱包背景左边
+  purseMoneyRight: '8%',         // 距钱包背景右边
+  purseMoneyBottom: '18%',       // 距钱包背景底部
+  purseMoneyGap: 20,             // 钱币间距(px) — 仅 flex 模式生效，当前绝对定位模式用 moneyPositions 控制
+  purseMoneyPadding: 20,          // 钱币区域内边距(px)
+
+  // ========== 钱币卡片大小 ==========
+  moneyWidth: 120,                // 钱币卡片宽度(px)
+  moneyHeight: 65,               // 钱币卡片高度(px)
+
+  // ========== 每个钱币的独立位置（相对于 purse-money 容器左上角，px）==========
+  // 顺序对应下方 moneyItems 数组：[0.1, 0.5, 1, 1.0, 5, 10, 20, 50, 100]
+  moneyPositions: [
+    { top: -60, left: -12 },      // 0.1元 (1角)
+    { top: 12, left: -12 },      // 0.5元 (5角)
+    { top: -60, left: 202 },      // 1元
+    { top: 85, left: -12 },      // 1.0元（与1元面值相同）
+    { top: 12, left: 202 },      // 5元
+    { top: 85, left: 202 },      // 10元
+    { top: -60, left: 418 },     // 20元
+    { top: 12, left: 418 },     // 50元
+    { top: 85, left: 418 },     // 100元
+  ],
+
+  // ========== 零钱包背景图 ==========
+  purseBgWidth: '100%',          // 零钱包背景图宽度（% 或 px）
+  purseBgObjectFit: 'fill',      // 背景图缩放：fill / contain / cover
+
+  // ========== 音频 ==========
+  successAudio: '页面/结算成功！欢迎下次光临！.m4a', // 结算成功时播放的音频文件
+  speechRate: 1.0,               // 错误提示语音语速（金额不够等）
+  speechPitch: 1.1,              // 错误提示语音音调
+  speechVolume: 1,               // 错误提示语音音量
+
+  // ========== 响应式断点 ==========
+  mobileBreakpoint: 900,         // 屏幕宽度 ≤ 此值触发移动端布局(px)
+  mobileProductWidth: 65,        // 小屏商品卡片宽度(px)
+  mobileProductHeight: 65,       // 小屏商品卡片高度(px)
+  mobileMoneyWidth: 55,          // 小屏钱币卡片宽度(px)
+  mobileMoneyHeight: 55,         // 小屏钱币卡片高度(px)
+  mobileCheckoutMinHeight: 280,  // 小屏结算窗最小高度(px)
+};
+
+// ==================== 数据定义 ====================
+
+/*
+ * 商品列表
+ *   file  → 素材路径（相对于 index.html）
+ *   price → 商品价格（数字），文件名即为价格
+ * 新增商品：复制一行，修改 file 和 price 即可
+ *          同时在 CONFIG.productPositions 里加一个 {top, left}
+ */
+const products = [
+  { file: '商品/2.png',   price: 2 },
+  { file: '商品/4.png',   price: 4 },
+  { file: '商品/5.5.png', price: 5.5 },
+  { file: '商品/6.png',   price: 6 },
+  { file: '商品/6.2.png', price: 6.2 },
+  { file: '商品/9.png',   price: 9 },
+  { file: '商品/12.png',  price: 12 },
+  { file: '商品/14.png',  price: 14 },
+  { file: '商品/23.png',  price: 23 },
+];
+
+/*
+ * 钱币列表
+ *   file  → 素材路径（相对于 index.html）
+ *   value → 面值（数字）
+ * 注意：1.png 和 1.0.png 面值相同（均为 1 元），两张图都显示在零钱包中。
+ * 新增/删除钱币：增删一行即可。
+ */
+const moneyItems = [
+  { file: '钱/0.1.png', value: 0.1 },
+  { file: '钱/0.5.png', value: 0.5 },
+  { file: '钱/1.png',   value: 1 },
+  { file: '钱/1.0.png', value: 1 },    // 与上一行面值相同，均为 1 元
+  { file: '钱/5.png',   value: 5 },
+  { file: '钱/10.png',  value: 10 },
+  { file: '钱/20.png',  value: 20 },
+  { file: '钱/50.png',  value: 50 },
+  { file: '钱/100.png', value: 100 },
+];
+
+// ==================== 状态管理 ====================
+let checkoutProducts = [];   // { id, file, price }
+let checkoutMoney = [];      // { id, file, value }
+let idCounter = 0;
+
+function nextId() { return ++idCounter; }
+
+// ==================== 应用配置到 DOM ====================
+function applyConfig() {
+  // --- 标题 ---
+  const titleImg = document.getElementById('titleImg');
+  titleImg.style.maxHeight = CONFIG.titleMaxHeight + 'px';
+  document.querySelector('.title-area').style.padding = CONFIG.titlePadding;
+
+  // --- 商品架 ---
+  const shelfSection = document.querySelector('.shelf-section');
+  shelfSection.style.flex = CONFIG.shelfFlex;
+  shelfSection.style.maxWidth = CONFIG.shelfMaxWidth + 'px';
+  shelfSection.style.minWidth = CONFIG.shelfMinWidth + 'px';
+  shelfSection.style.marginLeft = CONFIG.shelfMarginLeft + 'px';  // 商品架水平位移
+
+  // --- 商品架背景图 ---
+  const shelfBg = document.querySelector('.shelf-bg');
+  shelfBg.style.width = CONFIG.shelfBgWidth;
+  shelfBg.style.objectFit = CONFIG.shelfBgObjectFit;
+
+  // --- 商品区域定位 ---
+  const shelfProducts = document.getElementById('shelfProducts');
+  shelfProducts.style.top = CONFIG.shelfProductsTop;
+  shelfProducts.style.left = CONFIG.shelfProductsLeft;
+  shelfProducts.style.right = CONFIG.shelfProductsRight;
+  shelfProducts.style.bottom = CONFIG.shelfProductsBottom;
+  shelfProducts.style.padding = CONFIG.shelfProductsPadding + 'px';
+
+  // --- 结算窗（宽高控制扁长/正方形）---
+  const checkoutSection = document.querySelector('.checkout-section');
+  checkoutSection.style.flex = CONFIG.checkoutWidth;
+  const checkoutContainer = document.querySelector('.checkout-container');
+  checkoutContainer.style.width = CONFIG.checkoutContainerWidth + 'px';   // 结算窗宽
+  checkoutContainer.style.height = CONFIG.checkoutContainerHeight + 'px'; // 结算窗高
+  const dropzone = document.getElementById('checkoutDropzone');
+  dropzone.style.padding = CONFIG.dropzonePadding + 'px';
+  dropzone.style.gap = CONFIG.dropzoneGap + 'px';
+
+  // --- 结算窗分区标签 ---
+  document.querySelectorAll('.drop-section-label').forEach(el => {
+    el.style.fontSize = CONFIG.sectionLabelFontSize + 'px';
+  });
+
+  // --- 结算窗已选区域 ---
+  document.querySelectorAll('.dropped-items').forEach(el => {
+    el.style.minHeight = CONFIG.droppedItemsMinHeight + 'px';
+    el.style.gap = CONFIG.droppedItemsGap + 'px';
+    el.style.padding = CONFIG.droppedItemsPadding + 'px';
+  });
+
+  // --- 已选标签 ---
+  const tagImgSize = CONFIG.tagImgSize + 'px';
+  // 标签样式通过 CSS 类 + 动态样式表实现
+  document.getElementById('tagImgSizeStyle')?.remove();
+  const tagStyle = document.createElement('style');
+  tagStyle.id = 'tagImgSizeStyle';
+  tagStyle.textContent = `
+    .dropped-tag { font-size: ${CONFIG.tagFontSize}px; }
+    .dropped-tag .tag-img { width: ${tagImgSize}; height: ${tagImgSize}; }
+  `;
+  document.head.appendChild(tagStyle);
+
+  // --- 商品价格标签 ---
+  document.getElementById('priceLabelStyle')?.remove();
+  const plStyle = document.createElement('style');
+  plStyle.id = 'priceLabelStyle';
+  plStyle.textContent = `
+    .price-label { font-size: ${CONFIG.productLabelFontSize}px; color: ${CONFIG.productLabelColor}; }
+  `;
+  document.head.appendChild(plStyle);
+
+  // --- 合计框（在结算窗内部底部）---
+  const summaryBox = document.querySelector('.summary-box');
+  summaryBox.style.padding = CONFIG.summaryPadding;
+  summaryBox.style.fontSize = CONFIG.summaryFontSize + 'px';
+  summaryBox.style.lineHeight = CONFIG.summaryLineHeight;
+  document.querySelector('.total-price').style.fontSize = CONFIG.summaryPriceFontSize + 'px';
+  document.querySelector('.total-paid').style.fontSize = CONFIG.summaryPriceFontSize + 'px';
+
+  // --- 店员 ---
+  const clerkImg = document.getElementById('clerkImg');
+  clerkImg.style.width = CONFIG.clerkWidth + 'px';
+  const clerkArea = document.querySelector('.clerk-area');
+  clerkArea.style.marginTop = CONFIG.clerkMarginTop + 'px';
+  clerkArea.style.marginLeft = CONFIG.clerkMarginLeft + 'px';
+  // 店员与按钮之间的间距
+  document.querySelector('.clerk-col').style.gap = CONFIG.clerkColGap + 'px';
+
+  // --- 按钮 ---
+  const btnRow = document.querySelector('.btn-row');
+  btnRow.style.gap = CONFIG.btnRowGap + 'px';
+  btnRow.style.marginTop = CONFIG.btnRowMarginTop + 'px';  // 按钮行上方间距
+  document.querySelectorAll('.btn').forEach(el => {
+    el.style.fontSize = CONFIG.btnFontSize + 'px';
+    el.style.padding = CONFIG.btnPadding;
+  });
+
+  // --- 零钱包 ---
+  const purseSection = document.querySelector('.purse-section');
+  purseSection.style.padding = CONFIG.purseSectionPadding;
+  purseSection.style.marginTop = CONFIG.purseSectionMarginTop + 'px';    // 零钱包垂直位移
+  purseSection.style.marginLeft = CONFIG.purseSectionMarginLeft + 'px';  // 零钱包水平位移
+  const purseContainer = document.querySelector('.purse-container');
+  purseContainer.style.maxWidth = CONFIG.purseMaxWidth + 'px';
+  purseContainer.style.width = CONFIG.purseWidth;
+
+  // --- 零钱包背景图 ---
+  const purseBg = document.querySelector('.purse-bg');
+  purseBg.style.width = CONFIG.purseBgWidth;
+  purseBg.style.objectFit = CONFIG.purseBgObjectFit;
+
+  // --- 钱币区域 ---
+  const purseMoney = document.getElementById('purseMoney');
+  purseMoney.style.top = CONFIG.purseMoneyTop;
+  purseMoney.style.left = CONFIG.purseMoneyLeft;
+  purseMoney.style.right = CONFIG.purseMoneyRight;
+  purseMoney.style.bottom = CONFIG.purseMoneyBottom;
+  purseMoney.style.padding = CONFIG.purseMoneyPadding + 'px';
+}
+
+// ==================== 初始化渲染 ====================
+
+// 渲染商品架（每个商品使用 CONFIG.productPositions 独立定位）
+const shelfProductsEl = document.getElementById('shelfProducts');
+products.forEach((p, i) => {
+  const pos = CONFIG.productPositions[i] || { top: 0, left: 0 };
+  const div = document.createElement('div');
+  div.className = 'product-item';
+  div.draggable = true;
+  div.dataset.type = 'product';
+  div.dataset.file = p.file;
+  div.dataset.price = p.price;
+  // 独立定位
+  div.style.position = 'absolute';
+  div.style.top = pos.top + 'px';
+  div.style.left = pos.left + 'px';
+  div.style.width = CONFIG.productWidth + 'px';
+  div.style.height = CONFIG.productHeight + 'px';
+  div.innerHTML = `<img src="${p.file}" alt="${formatPrice(p.price)}"><span class="price-label">${formatPrice(p.price)}</span>`;
+  div.addEventListener('dragstart', onDragStart);
+  div.addEventListener('dragend', onDragEnd);
+  shelfProductsEl.appendChild(div);
+});
+
+// 渲染零钱包（每个钱币使用 CONFIG.moneyPositions 独立定位）
+const purseMoneyEl = document.getElementById('purseMoney');
+moneyItems.forEach((m, i) => {
+  const pos = CONFIG.moneyPositions[i] || { top: 0, left: 0 };
+  const div = document.createElement('div');
+  div.className = 'money-item';
+  div.draggable = true;
+  div.dataset.type = 'money';
+  div.dataset.file = m.file;
+  div.dataset.value = m.value;
+  // 独立定位（取 CONFIG.moneyPositions 中对应坐标）
+  div.style.position = 'absolute';
+  div.style.top = pos.top + 'px';
+  div.style.left = pos.left + 'px';
+  div.style.width = CONFIG.moneyWidth + 'px';
+  div.style.height = CONFIG.moneyHeight + 'px';
+  div.innerHTML = `<img src="${m.file}" alt="${formatPrice(m.value)}" title="${formatPrice(m.value)}">`;
+  div.addEventListener('dragstart', onDragStart);
+  div.addEventListener('dragend', onDragEnd);
+  purseMoneyEl.appendChild(div);
+});
+
+// 应用所有配置
+applyConfig();
+
+// ==================== 拖拽事件 ====================
+
+function onDragStart(e) {
+  e.target.classList.add('dragging');
+  e.dataTransfer.setData('text/plain', JSON.stringify({
+    type: e.target.dataset.type,
+    file: e.target.dataset.file,
+    price: e.target.dataset.price,
+    value: e.target.dataset.value,
+  }));
+  e.dataTransfer.effectAllowed = 'copy';
+}
+
+function onDragEnd(e) {
+  e.target.classList.remove('dragging');
+}
+
+// 结算窗接收拖放
+const dropzone = document.getElementById('checkoutDropzone');
+dropzone.addEventListener('dragover', e => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  dropzone.classList.add('drag-over');
+});
+dropzone.addEventListener('dragleave', e => {
+  // 只在真正离开时移除样式
+  if (!dropzone.contains(e.relatedTarget)) {
+    dropzone.classList.remove('drag-over');
+  }
+});
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  try {
+    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+    if (data.type === 'product') {
+      addProduct(data.file, parseFloat(data.price));
+    } else if (data.type === 'money') {
+      addMoney(data.file, parseFloat(data.value));
+    }
+  } catch (err) {
+    // 忽略无效拖放
+  }
+});
+
+// ==================== 添加商品到结算窗 ====================
+
+function addProduct(file, price) {
+  const item = { id: nextId(), file, price };
+  checkoutProducts.push(item);
+  renderCheckout();
+}
+
+// ==================== 添加钱币到结算窗 ====================
+
+function addMoney(file, value) {
+  const item = { id: nextId(), file, value };
+  checkoutMoney.push(item);
+  renderCheckout();
+}
+
+// ==================== 移除商品/钱币 ====================
+
+function removeProduct(id) {
+  checkoutProducts = checkoutProducts.filter(p => p.id !== id);
+  renderCheckout();
+}
+
+function removeMoney(id) {
+  checkoutMoney = checkoutMoney.filter(m => m.id !== id);
+  renderCheckout();
+}
+
+// ==================== 渲染结算窗 ====================
+
+function renderCheckout() {
+  // 商品区
+  const prodEl = document.getElementById('droppedProducts');
+  prodEl.innerHTML = checkoutProducts.map(p => `
+    <span class="dropped-tag">
+      <img class="tag-img" src="${p.file}" alt="${formatPrice(p.price)}">
+      ${formatPrice(p.price)}
+      <button class="remove-btn" onclick="removeProduct(${p.id})" title="移除">✕</button>
+    </span>
+  `).join('');
+
+  // 钱币区
+  const moneyEl = document.getElementById('droppedMoney');
+  moneyEl.innerHTML = checkoutMoney.map(m => `
+    <span class="dropped-tag money-tag">
+      <img class="tag-img" src="${m.file}" alt="${formatPrice(m.value)}">
+      ${formatPrice(m.value)}
+      <button class="remove-btn" onclick="removeMoney(${m.id})" title="移除">✕</button>
+    </span>
+  `).join('');
+
+  // 合计
+  const totalPrice = checkoutProducts.reduce((sum, p) => sum + p.price, 0);
+  const totalPaid = checkoutMoney.reduce((sum, m) => sum + m.value, 0);
+
+  document.getElementById('totalPrice').textContent = formatPrice(totalPrice);
+  document.getElementById('totalPaid').textContent = formatPrice(totalPaid);
+
+  const matchEl = document.getElementById('matchStatus');
+  if (checkoutProducts.length === 0 && checkoutMoney.length === 0) {
+    matchEl.textContent = '';
+    matchEl.style.color = '';
+  } else if (checkoutProducts.length === 0) {
+    matchEl.textContent = '👈 请先选择商品';
+    matchEl.style.color = '#ff9800';
+  } else if (totalPaid < totalPrice) {
+    matchEl.textContent = `还差 ${formatPrice(totalPrice - totalPaid)}`;
+    matchEl.style.color = '#f44336';
+  } else if (totalPaid > totalPrice) {
+    matchEl.textContent = `多出了 ${formatPrice(totalPaid - totalPrice)}`;
+    matchEl.style.color = '#f44336';
+  } else {
+    matchEl.textContent = '✔ 金额刚好！点击结算 →';
+    matchEl.style.color = '#4caf50';
+  }
+}
+
+// ==================== 格式化价格（中文元/角） ====================
+// 示例：2 → "2元" / 5.5 → "5元5角" / 0.1 → "1角"
+
+function formatPrice(n) {
+  const yuan = Math.floor(n);
+  const jiao = Math.round((n - yuan) * 10);
+  if (yuan > 0 && jiao > 0) return `${yuan}元${jiao}角`;
+  if (yuan > 0) return `${yuan}元`;
+  if (jiao > 0) return `${jiao}角`;
+  return '0元';
+}
+
+// ==================== 结算按钮 ====================
+
+document.getElementById('btnSettle').addEventListener('click', () => {
+  const totalPrice = checkoutProducts.reduce((sum, p) => sum + p.price, 0);
+  const totalPaid = checkoutMoney.reduce((sum, m) => sum + m.value, 0);
+
+  if (checkoutProducts.length === 0) {
+    playErrorSound();
+    shakeElement(document.getElementById('btnSettle'));
+    return;
+  }
+  if (checkoutMoney.length === 0) {
+    playErrorSound();
+    shakeElement(document.getElementById('btnSettle'));
+    return;
+  }
+  if (Math.abs(totalPaid - totalPrice) > 0.001) {
+    playErrorSound();
+    shakeElement(document.getElementById('btnSettle'));
+    return;
+  }
+
+  // ===== 结算成功！=====
+  onSettleSuccess();
+});
+
+// ==================== 结算成功 ====================
+
+function onSettleSuccess() {
+  // 1. 弹出成功遮罩
+  document.getElementById('successOverlay').classList.add('show');
+
+  // 2. 店员动画
+  const clerkImg = document.getElementById('clerkImg');
+  clerkImg.classList.add('celebrate');
+  setTimeout(() => clerkImg.classList.remove('celebrate'), 1600);
+
+  // 3. 店员气泡
+  const bubble = document.getElementById('clerkBubble');
+  bubble.classList.add('show');
+  setTimeout(() => bubble.classList.remove('show'), 3000);
+
+  // 4. 播放音频素材（CONFIG.successAudio 指定的文件）
+  const audio = document.getElementById('successAudio');
+  audio.src = CONFIG.successAudio;
+  audio.currentTime = 0;
+  audio.play().catch(e => console.log('音频播放失败:', e));
+}
+
+// ==================== 关闭成功弹窗 ====================
+
+function closeSuccess() {
+  document.getElementById('successOverlay').classList.remove('show');
+  clearCheckout();
+}
+
+// ==================== 清空按钮 ====================
+
+document.getElementById('btnClear').addEventListener('click', clearCheckout);
+
+function clearCheckout() {
+  checkoutProducts = [];
+  checkoutMoney = [];
+  document.getElementById('clerkBubble').classList.remove('show');
+  document.getElementById('clerkImg').classList.remove('celebrate');
+  renderCheckout();
+}
+
+// ==================== 错误音效 ====================
+// 用 Web Audio API 生成短促蜂鸣，无需额外音频文件
+function playErrorSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';          // 方波 = 电子蜂鸣声
+    osc.frequency.setValueAtTime(300, ctx.currentTime);       // 频率 300Hz
+    osc.frequency.setValueAtTime(200, ctx.currentTime + 0.1); // 0.1秒后降到 200Hz
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);           // 音量 30%
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3); // 渐弱
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.3);  // 总时长 0.3 秒
+  } catch(e) { /* 静默忽略 */ }
+}
+
+// ==================== 语音合成（仅用于错误提示） ====================
+
+function speakText(text) {
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'zh-CN';
+  utterance.rate = CONFIG.speechRate;
+  utterance.pitch = CONFIG.speechPitch;
+  utterance.volume = CONFIG.speechVolume;
+
+  const setVoice = () => {
+    const voices = speechSynthesis.getVoices();
+    const zhVoice = voices.find(v => v.lang.startsWith('zh-CN') || v.lang.startsWith('zh-TW') || v.lang.startsWith('zh-HK') || v.lang.startsWith('zh'));
+    if (zhVoice) utterance.voice = zhVoice;
+    speechSynthesis.speak(utterance);
+  };
+
+  const voices = speechSynthesis.getVoices();
+  if (voices.length > 0) {
+    setVoice();
+  } else {
+    speechSynthesis.addEventListener('voiceschanged', setVoice, { once: true });
+  }
+}
+
+// ==================== 注入响应式样式（基于 CONFIG） ====================
+(function injectResponsiveCSS() {
+  const bp = CONFIG.mobileBreakpoint;
+  const style = document.createElement('style');
+  style.id = 'responsive-css';
+  style.textContent = `
+    @media (max-width: ${bp}px) {
+      .main-area { flex-direction: column; align-items: center; }
+      .shelf-section { max-width: 100%; min-width: unset; }
+      .checkout-section { flex: unset; width: 100%; max-width: 500px; }
+      .checkout-wrapper { flex-direction: row; }
+      .checkout-dropzone { height: auto; min-height: ${CONFIG.mobileCheckoutMinHeight}px; }
+      .checkout-container { width: auto; height: auto; min-height: ${CONFIG.mobileCheckoutMinHeight}px; }
+      .product-item { width: ${CONFIG.mobileProductWidth}px !important; height: ${CONFIG.mobileProductHeight}px !important; }
+      .money-item { width: ${CONFIG.mobileMoneyWidth}px !important; height: ${CONFIG.mobileMoneyHeight}px !important; }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+// ==================== 抖动动画 ====================
+
+function shakeElement(el) {
+  el.style.animation = 'none';
+  el.offsetHeight; // 强制回流
+  el.style.animation = 'shake 0.4s ease-in-out';
+  setTimeout(() => { el.style.animation = ''; }, 400);
+}
+
+// 动态插入 shake keyframes
+const shakeStyle = document.createElement('style');
+shakeStyle.textContent = `
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+`;
+document.head.appendChild(shakeStyle);
+
+// ==================== 预加载 ====================
+speechSynthesis.getVoices();  // 预加载错误提示语音
+// 预加载成功音频
+const audioPreload = document.getElementById('successAudio');
+audioPreload.src = CONFIG.successAudio;
+
+console.log('🛒 欢乐购物街 - 课堂互动游戏已就绪！');
+console.log('  - 拖拽商品到结算窗选择要买的物品');
+console.log('  - 拖拽钱币到结算窗进行付款');
+console.log('  - 金额匹配后点击"结算"按钮');
+console.log('  - 音频素材：' + CONFIG.successAudio);
+console.log('  - 提示："钱"里面的"1"和"1.0"面值相同，均为 ¥1');
+</script>
+
+</body>
+</html>
